@@ -58,10 +58,11 @@ h1 small{display:block;font-family:"Jua",var(--ui);font-size:.34em;color:#2A5A9E
 .star{position:absolute;color:#FFF6C8;font-size:12px;animation:twinkle 2.4s ease-in-out infinite}
 .star.s1{right:34px;top:20px}.star.s2{right:86px;top:44px;font-size:9px;animation-delay:.8s}.star.s3{right:20px;bottom:18px;font-size:10px;animation-delay:1.5s}
 @keyframes twinkle{50%{opacity:.25}}
-.closed-body{padding:20px 22px 24px;text-align:center}
+.closed-body{padding:20px 22px 24px;text-align:center;word-break:keep-all}
 .closed-body .big{font-family:"Jua",var(--ui);font-size:22px;color:#1E3A6E;margin:0 0 12px;line-height:1.35}
 .closed-body p{margin:0 0 10px;font-size:15px;color:#3B5580;line-height:1.7}
-.closed-body .thanks{font-family:var(--hand);font-size:21px;color:#1E3A6E;margin-top:16px}
+.closed-body .thanks{font-family:var(--hand);font-size:min(17px,calc((100vw - 92px) / 26));color:#1E3A6E;margin-top:16px}
+.closed-body .thanks span{display:block;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.wx-moon,.star{animation:none}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -210,6 +211,9 @@ input:disabled::placeholder{color:#9AA6C0}
 .venue .tag{z-index:5}
 .venue .tile.photo .icon{width:48px;height:48px}
 .cta.top{margin:0 0 26px}
+.bubble{animation:pop .45s cubic-bezier(.2,1.5,.4,1) forwards,floaty 3.4s ease-in-out infinite;animation-delay:var(--pd,0s),var(--fd,0s);box-shadow:0 3px 8px rgba(5,20,60,.28)}
+@keyframes floaty{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@media (prefers-reduced-motion:reduce){.bubble{animation:pop .01s forwards}}
 </style>
 </head>
 <body>
@@ -355,8 +359,8 @@ input:disabled::placeholder{color:#9AA6C0}
     <div class="closed-body">
       <p class="big">윤소호 배우님 데뷔 15주년<br>축하 이벤트가 종료되었어요</p>
       <p>보내주신 따뜻한 축하 예보는<br>배우님께 소중히 전해드릴게요.</p>
-      <p>당첨자분들께는 동의해 주신 X (구 트위터) 아이디로<br>개별 안내드릴 예정이에요.</p>
-      <p class="thanks">함께 축하해 주셔서 고마워요 💛<br>앞으로의 날들도 늘 맑음이길 ☀️</p>
+      <p>당첨자분들께는 동의해 주신<br>X (구 트위터) 아이디로<br>개별 안내드릴 예정이에요.</p>
+      <p class="thanks"><span>함께 축하해 주셔서 감사합니다</span><span>앞으로의 날들도 배우님과 함께 늘 맑은 날씨들만 가득하길 ❤️</span></p>
     </div>
   </div>
 
@@ -480,23 +484,35 @@ function layoutBubbles(map,items){
   const W0=map.clientWidth,H0=map.clientHeight; if(!W0||!H0)return;
   const mr=map.getBoundingClientRect();
   const box=(e,p)=>{const r=e.getBoundingClientRect();return {l:r.left-mr.left-p,t:r.top-mr.top-p,r:r.right-mr.left+p,b:r.bottom-mr.top+p};};
-  const blocks=[...map.querySelectorAll('.venue .tag,.venue .pin,.lbl')].map(e=>box(e,3));
+  const blocks=[...map.querySelectorAll('.venue .tag,.venue .pin,.lbl')].map(e=>box(e,4));
   const ov=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
-  const placed=[],bw=28,bh=24;
-  items.forEach((it,n)=>{
-    const cx=V[it.v].x/100*W0, cy=V[it.v].y/100*H0, seed=(it.v.length*1.7+n*0.37);
-    for(let k=0;k<500;k++){
-      const a=k*2.39996+seed, r=22+Math.sqrt(k)*6;
-      const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
-      const bb={l:x-bw/2,t:y-bh/2,r:x+bw/2,b:y+bh/2};
-      if(bb.l<2||bb.t<2||bb.r>W0-2||bb.b>H0-2)continue;
-      if(blocks.some(o=>ov(bb,o))||placed.some(o=>ov(bb,o)))continue;
-      placed.push(bb);
-      const b=document.createElement('span');b.className='bubble'+(it.me?' me':'');b.textContent=W[it.color]||W.gold;
-      b.style.left=(x/W0*100)+'%';b.style.top=(y/H0*100)+'%';
-      b.style.animationDelay=(it.me?0:it.i*0.05)+'s';
-      map.appendChild(b);break;
-    }
+  const placed=[],bw=30,bh=26;
+  // 공연장마다 이름표 반대쪽으로 부채꼴(무지개 모양)로 가지런히 펼쳐요
+  const rings=[{r:36,n:5,span:150},{r:66,n:7,span:170},{r:96,n:9,span:180},{r:126,n:11,span:190}];
+  const slotsFor=v=>{
+    const base=(V[v].side==='L'?0:180)*Math.PI/180, out=[];
+    rings.forEach(g=>{const step=g.span/(g.n-1);const idx=[...Array(g.n).keys()].sort((a,b)=>Math.abs(a-(g.n-1)/2)-Math.abs(b-(g.n-1)/2));
+      idx.forEach(j=>{const a=base+(-g.span/2+j*step)*Math.PI/180;out.push([Math.cos(a)*g.r,Math.sin(a)*g.r]);});});
+    for(let k=0;k<300;k++){const a=k*2.39996,r=40+Math.sqrt(k)*8;out.push([Math.cos(a)*r,Math.sin(a)*r]);}
+    return out;
+  };
+  const byV={};items.forEach(it=>{(byV[it.v]=byV[it.v]||[]).push(it);});
+  Object.entries(byV).forEach(([v,list])=>{
+    const cx=V[v].x/100*W0, cy=V[v].y/100*H0, slots=slotsFor(v);let s=0;
+    list.forEach((it,n)=>{
+      for(;s<slots.length;s++){
+        const x=cx+slots[s][0], y=cy+slots[s][1];
+        const bb={l:x-bw/2,t:y-bh/2,r:x+bw/2,b:y+bh/2};
+        if(bb.l<2||bb.t<2||bb.r>W0-2||bb.b>H0-2)continue;
+        if(blocks.some(o=>ov(bb,o))||placed.some(o=>ov(bb,o)))continue;
+        placed.push(bb);s++;
+        const b=document.createElement('span');b.className='bubble'+(it.me?' me':'');b.textContent=W[it.color]||W.gold;
+        b.style.left=(x/W0*100)+'%';b.style.top=(y/H0*100)+'%';
+        b.style.setProperty('--pd',(it.me?0:n*0.06)+'s');
+        b.style.setProperty('--fd',(-((x*7+y*3)%34)/10)+'s');
+        map.appendChild(b);break;
+      }
+    });
   });
 }
 let _rsz;window.addEventListener('resize',()=>{clearTimeout(_rsz);_rsz=setTimeout(()=>{try{drawMap()}catch(e){}},200);});
