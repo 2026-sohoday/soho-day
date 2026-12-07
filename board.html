@@ -209,6 +209,9 @@ input:disabled::placeholder{color:#9AA6C0}
 .wbtn .wname{background:rgba(15,43,94,.82);padding:0 5px;border-radius:6px}
 .venue .tag{z-index:5}
 .venue .tile.photo .icon{width:48px;height:48px}
+.bubble{animation:pop .45s cubic-bezier(.2,1.5,.4,1) forwards,floaty 3.4s ease-in-out infinite;animation-delay:var(--pd,0s),var(--fd,0s);box-shadow:0 3px 8px rgba(5,20,60,.28)}
+@keyframes floaty{0%,100%{translate:0 0}50%{translate:0 -3px}}
+@media (prefers-reduced-motion:reduce){.bubble{animation:pop .01s forwards}}
 </style>
 <style>
 .page[hidden]{display:none!important}
@@ -443,23 +446,35 @@ function layoutBubbles(map,items){
   const W0=map.clientWidth,H0=map.clientHeight; if(!W0||!H0)return;
   const mr=map.getBoundingClientRect();
   const box=(e,p)=>{const r=e.getBoundingClientRect();return {l:r.left-mr.left-p,t:r.top-mr.top-p,r:r.right-mr.left+p,b:r.bottom-mr.top+p};};
-  const blocks=[...map.querySelectorAll('.venue .tag,.venue .pin,.lbl')].map(e=>box(e,3));
+  const blocks=[...map.querySelectorAll('.venue .tag,.venue .pin,.lbl')].map(e=>box(e,4));
   const ov=(a,b)=>a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;
-  const placed=[],bw=28,bh=24;
-  items.forEach((it,n)=>{
-    const cx=V[it.v].x/100*W0, cy=V[it.v].y/100*H0, seed=(it.v.length*1.7+n*0.37);
-    for(let k=0;k<500;k++){
-      const a=k*2.39996+seed, r=22+Math.sqrt(k)*6;
-      const x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r;
-      const bb={l:x-bw/2,t:y-bh/2,r:x+bw/2,b:y+bh/2};
-      if(bb.l<2||bb.t<2||bb.r>W0-2||bb.b>H0-2)continue;
-      if(blocks.some(o=>ov(bb,o))||placed.some(o=>ov(bb,o)))continue;
-      placed.push(bb);
-      const b=document.createElement('span');b.className='bubble'+(it.me?' me':'');b.textContent=W[it.color]||W.gold;
-      b.style.left=(x/W0*100)+'%';b.style.top=(y/H0*100)+'%';
-      b.style.animationDelay=(it.me?0:it.i*0.05)+'s';
-      map.appendChild(b);break;
-    }
+  const placed=[],bw=30,bh=26;
+  // 공연장마다 이름표 반대쪽으로 부채꼴(무지개 모양)로 가지런히 펼쳐요
+  const rings=[{r:36,n:5,span:150},{r:66,n:7,span:170},{r:96,n:9,span:180},{r:126,n:11,span:190}];
+  const slotsFor=v=>{
+    const base=(V[v].side==='L'?0:180)*Math.PI/180, out=[];
+    rings.forEach(g=>{const step=g.span/(g.n-1);const idx=[...Array(g.n).keys()].sort((a,b)=>Math.abs(a-(g.n-1)/2)-Math.abs(b-(g.n-1)/2));
+      idx.forEach(j=>{const a=base+(-g.span/2+j*step)*Math.PI/180;out.push([Math.cos(a)*g.r,Math.sin(a)*g.r]);});});
+    for(let k=0;k<300;k++){const a=k*2.39996,r=40+Math.sqrt(k)*8;out.push([Math.cos(a)*r,Math.sin(a)*r]);}
+    return out;
+  };
+  const byV={};items.forEach(it=>{(byV[it.v]=byV[it.v]||[]).push(it);});
+  Object.entries(byV).forEach(([v,list])=>{
+    const cx=V[v].x/100*W0, cy=V[v].y/100*H0, slots=slotsFor(v);let s=0;
+    list.forEach((it,n)=>{
+      for(;s<slots.length;s++){
+        const x=cx+slots[s][0], y=cy+slots[s][1];
+        const bb={l:x-bw/2,t:y-bh/2,r:x+bw/2,b:y+bh/2};
+        if(bb.l<2||bb.t<2||bb.r>W0-2||bb.b>H0-2)continue;
+        if(blocks.some(o=>ov(bb,o))||placed.some(o=>ov(bb,o)))continue;
+        placed.push(bb);s++;
+        const b=document.createElement('span');b.className='bubble'+(it.me?' me':'');b.textContent=W[it.color]||W.gold;
+        b.style.left=(x/W0*100)+'%';b.style.top=(y/H0*100)+'%';
+        b.style.setProperty('--pd',(it.me?0:n*0.06)+'s');
+        b.style.setProperty('--fd',(-((x*7+y*3)%34)/10)+'s');
+        map.appendChild(b);break;
+      }
+    });
   });
 }
 let _rsz;window.addEventListener('resize',()=>{clearTimeout(_rsz);_rsz=setTimeout(()=>{try{drawMap()}catch(e){}},200);});
@@ -500,7 +515,8 @@ function drawMap(){
   Object.keys(W).forEach(k=>{const s=document.createElement('span');s.append(W[k]+' '+WN[k]+' ');const n=document.createElement('b');n.textContent=messages.filter(m=>m.color===k).length;s.append(n);lg.appendChild(s)});
 }
 
-function openSheet(k){
+function openSheet(k,keep){
+  const keepIdx=(keep&&openKey===k&&!$('sheet').hidden)?pcIndex():0;
   openKey=k;
   const v=V[k], list=messages.filter(m=>m.venue===k);
   $('sheetTitle').textContent=(v.work?v.work+' ':'')+'축하 예보';
@@ -519,9 +535,11 @@ function openSheet(k){
     const im=c.querySelector('.post'); if(v.img)im.src=v.img; else im.remove();
     box.appendChild(c);
   });
-  box.scrollLeft=0;pcUpdate();
+  // 공연장을 누를 때마다 1번 엽서부터 보여줘요 (자동 갱신 때는 보던 엽서 유지)
   $('sheet').hidden=false;document.body.style.overflow='hidden';
-  $('sheetClose').focus();
+  const go=()=>{const cs=pcCards();if(keepIdx&&cs[keepIdx]){box.scrollLeft=cs[keepIdx].offsetLeft+cs[keepIdx].offsetWidth/2-box.clientWidth/2;}else box.scrollLeft=0;pcUpdate();};
+  go();requestAnimationFrame(go);
+  if(!keep)$('sheetClose').focus({preventScroll:true});
 }
 function pcCards(){return [...$('sheetList').querySelectorAll('.pc')];}
 function pcIndex(){const t=$('sheetList'),cs=pcCards();if(!cs.length)return 0;const mid=t.scrollLeft+t.clientWidth/2;let best=0,d=1e9;cs.forEach((c,i)=>{const cm=c.offsetLeft+c.offsetWidth/2;const dd=Math.abs(cm-mid);if(dd<d){d=dd;best=i;}});return best;}
@@ -551,7 +569,7 @@ if(!key){
       .then(res=>{
         if(!res||!res.ok){if(first)$('loadmsg').textContent=(res&&res.error)||'불러오지 못했어요.';return;}
         messages=res.messages||[];loaded=true;$('loadmsg').textContent='';
-        drawMap();if(openKey)openSheet(openKey);
+        drawMap();if(openKey)openSheet(openKey,true);
       })
       .catch(()=>{if(first)$('loadmsg').textContent='불러오지 못했어요. 새로고침해 주세요.';});
   }
