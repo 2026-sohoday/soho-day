@@ -59,9 +59,9 @@ h1 small{display:block;font-family:"Jua",var(--ui);font-size:.34em;color:#2A5A9E
 .star.s1{right:34px;top:20px}.star.s2{right:86px;top:44px;font-size:9px;animation-delay:.8s}.star.s3{right:20px;bottom:18px;font-size:10px;animation-delay:1.5s}
 @keyframes twinkle{50%{opacity:.25}}
 .closed-body{padding:20px 22px 24px;text-align:center;word-break:keep-all}
-.closed-body .big{font-family:"Jua",var(--ui);font-size:22px;color:#1E3A6E;margin:0 0 12px;line-height:1.35}
+.closed-body .big{font-family:"Jua",var(--ui);font-size:min(22px,calc((100vw - 96px) / 23));white-space:nowrap;color:#1E3A6E;margin:0 0 12px;line-height:1.35}
 .closed-body p{margin:0 0 10px;font-size:15px;color:#3B5580;line-height:1.7}
-.closed-body .thanks{font-family:var(--hand);font-size:min(17px,calc((100vw - 92px) / 26));color:#1E3A6E;margin-top:16px}
+.closed-body .thanks{font-family:"Jua",var(--ui);font-size:min(17px,calc((100vw - 96px) / 25.8));line-height:1.7;color:#1E3A6E;margin-top:16px}
 .closed-body .thanks span{display:block;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.wx-moon,.star{animation:none}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
@@ -357,7 +357,7 @@ input:disabled::placeholder{color:#9AA6C0}
       <i class="star s1" aria-hidden="true">✦</i><i class="star s2" aria-hidden="true">✦</i><i class="star s3" aria-hidden="true">✦</i>
     </div>
     <div class="closed-body">
-      <p class="big">윤소호 배우님 데뷔 15주년<br>축하 이벤트가 종료되었어요</p>
+      <p class="big">윤소호 배우님 데뷔 15주년 축하 이벤트가 종료되었어요</p>
       <p>보내주신 따뜻한 축하 예보는<br>배우님께 소중히 전해드릴게요.</p>
       <p>당첨자분들께는 동의해 주신<br>X (구 트위터) 아이디로<br>개별 안내드릴 예정이에요.</p>
       <p class="thanks"><span>함께 축하해 주셔서 감사합니다</span><span>앞으로의 날들도 배우님과 함께 늘 맑은 날씨들만 가득하길 ❤️</span></p>
